@@ -1,0 +1,44 @@
+@model FormDefinition
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Results: @Model.Title</h2>
+    <a asp-action="Index" class="btn btn-secondary">Back</a>
+</div>
+
+@if (!Model.Submissions.Any())
+{
+    <p class="text-muted">No responses yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Submitted At</th>
+                    @foreach (var field in Model.Fields)
+                    {
+                        <th>@field.Label</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @{ int i = 1; }
+                @foreach (var sub in Model.Submissions.OrderByDescending(s => s.SubmittedAt))
+                {
+                    <tr>
+                        <td>@i</td>
+                        <td>@sub.SubmittedAt.ToLocalTime()</td>
+                        @foreach (var field in Model.Fields)
+                        {
+                            var val = sub.Values.FirstOrDefault(v => v.FormFieldId == field.Id)?.Value;
+                            <td>@val</td>
+                        }
+                    </tr>
+                    i++;
+                }
+            </tbody>
+        </table>
+    </div>
+}
