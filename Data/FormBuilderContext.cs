@@ -14,20 +14,35 @@ namespace FormBuilderApp.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Configure FormDefinition -> Fields relationship
             modelBuilder.Entity<FormDefinition>()
                 .HasMany(f => f.Fields)
                 .WithOne(x => x.FormDefinition)
-                .HasForeignKey(x => x.FormDefinitionId);
+                .HasForeignKey(x => x.FormDefinitionId)
+                .OnDelete(DeleteBehavior.Cascade);
 
+            // Configure FormDefinition -> Submissions relationship
             modelBuilder.Entity<FormDefinition>()
                 .HasMany(f => f.Submissions)
                 .WithOne(s => s.FormDefinition)
-                .HasForeignKey(s => s.FormDefinitionId);
+                .HasForeignKey(s => s.FormDefinitionId)
+                .OnDelete(DeleteBehavior.Cascade);
 
+            // Configure FormSubmission -> Values relationship
+            // Use NoAction to prevent multiple cascade paths
             modelBuilder.Entity<FormSubmission>()
                 .HasMany(s => s.Values)
                 .WithOne(v => v.FormSubmission)
-                .HasForeignKey(v => v.FormSubmissionId);
+                .HasForeignKey(v => v.FormSubmissionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Configure FormField -> FormFieldValues relationship
+            // Use NoAction to prevent multiple cascade paths
+            modelBuilder.Entity<FormField>()
+                .HasMany<FormFieldValue>()
+                .WithOne(v => v.FormField)
+                .HasForeignKey(v => v.FormFieldId)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }
