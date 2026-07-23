@@ -15,10 +15,8 @@ namespace FormBuilderApp.Models
 
         public int Order { get; set; }
 
-        // Only used for Dropdown / Radio - stored as a single comma separated string
         public string? OptionsCsv { get; set; }
 
-        // Convenience accessor used by the views, not mapped as a separate column
         public List<string> Options =>
             string.IsNullOrWhiteSpace(OptionsCsv)
                 ? new List<string>()

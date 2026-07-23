@@ -39,7 +39,6 @@ namespace FormBuilderApp.Controllers
         //   "add"          -> appends one empty field row and redisplays the page
         //   "remove:{i}"   -> removes field row i and redisplays the page
         //   "save"         -> validates and persists the form
-        // All of this is plain server-side postback - no JavaScript involved.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(FormBuilderViewModel model, string command)
