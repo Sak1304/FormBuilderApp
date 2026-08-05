@@ -118,6 +118,14 @@ namespace FormBuilderApp.Migrations
                     b.Property<int>("FormDefinitionId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("datetime2");
 
@@ -126,6 +134,47 @@ namespace FormBuilderApp.Migrations
                     b.HasIndex("FormDefinitionId");
 
                     b.ToTable("FormSubmissions");
+                });
+
+            modelBuilder.Entity("FormBuilderApp.Models.UploadedFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("FileSizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("FormFieldValueId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("StoredFileName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FormFieldValueId")
+                        .IsUnique();
+
+                    b.ToTable("UploadedFiles");
                 });
 
             modelBuilder.Entity("FormBuilderApp.Models.FormField", b =>
@@ -169,11 +218,27 @@ namespace FormBuilderApp.Migrations
                     b.Navigation("FormDefinition");
                 });
 
+            modelBuilder.Entity("FormBuilderApp.Models.UploadedFile", b =>
+                {
+                    b.HasOne("FormBuilderApp.Models.FormFieldValue", "FormFieldValue")
+                        .WithOne("UploadedFile")
+                        .HasForeignKey("FormBuilderApp.Models.UploadedFile", "FormFieldValueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FormFieldValue");
+                });
+
             modelBuilder.Entity("FormBuilderApp.Models.FormDefinition", b =>
                 {
                     b.Navigation("Fields");
 
                     b.Navigation("Submissions");
+                });
+
+            modelBuilder.Entity("FormBuilderApp.Models.FormFieldValue", b =>
+                {
+                    b.Navigation("UploadedFile");
                 });
 
             modelBuilder.Entity("FormBuilderApp.Models.FormSubmission", b =>

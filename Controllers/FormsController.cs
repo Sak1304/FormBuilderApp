@@ -1,3 +1,4 @@
+using System.Globalization;
 using FormBuilderApp.Data;
 using FormBuilderApp.Models;
 using FormBuilderApp.ViewModels;
@@ -135,9 +136,98 @@ namespace FormBuilderApp.Controllers
 
             var submission = new FormSubmission { FormDefinitionId = formDef.Id };
 
+            if (formPost.ContainsKey("Latitude") &&
+                decimal.TryParse(formPost["Latitude"], NumberStyles.Any, CultureInfo.InvariantCulture, out var lat))
+            {
+                submission.Latitude = lat;
+            }
+
+            if (formPost.ContainsKey("Longitude") &&
+                decimal.TryParse(formPost["Longitude"], NumberStyles.Any, CultureInfo.InvariantCulture, out var lng))
+            {
+                submission.Longitude = lng;
+            }
+
             foreach (var field in formDef.Fields)
             {
                 var key = $"field_{field.Id}";
+
+                // ─── FILE UPLOAD FIELD ───────────────────────────────────────
+                if (field.FieldType == FormFieldType.FileUpload)
+                {
+                    var file = formPost.Files[key];
+
+                    // Required validation
+                    if (field.IsRequired && (file == null || file.Length == 0))
+                    {
+                        ModelState.AddModelError(key, $"{field.Label} is required.");
+                        submission.Values.Add(new FormFieldValue { FormFieldId = field.Id });
+                        continue;
+                    }
+
+                    if (file != null && file.Length > 0)
+                    {
+                        // ── Validate file size (max 5 MB) ──────────────────
+                        if (file.Length > 5 * 1024 * 1024)
+                        {
+                            ModelState.AddModelError(key, $"{field.Label}: file must be 5 MB or smaller.");
+                            submission.Values.Add(new FormFieldValue { FormFieldId = field.Id });
+                            continue;
+                        }
+
+                        // ── Validate MIME type ─────────────────────────────
+                        var allowed = new[] { "application/pdf", "image/jpeg", "image/png" };
+                        if (!allowed.Contains(file.ContentType))
+                        {
+                            ModelState.AddModelError(key, $"{field.Label}: only PDF, JPG and PNG are allowed.");
+                            submission.Values.Add(new FormFieldValue { FormFieldId = field.Id });
+                            continue;
+                        }
+
+                        // ── Build folder path: wwwroot/uploads/yyyy/MM ─────
+                        var now = DateTime.UtcNow;
+                        var relativeDir = Path.Combine("uploads", now.Year.ToString(), now.Month.ToString("D2"));
+                        var absoluteDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", relativeDir);
+                        Directory.CreateDirectory(absoluteDir);
+
+                        // ── Generate unique filename to avoid collisions ───
+                        var ext = Path.GetExtension(file.FileName);
+                        var storedFileName = $"{Guid.NewGuid()}{ext}";
+                        var absolutePath = Path.Combine(absoluteDir, storedFileName);
+                        var relativePath = Path.Combine(relativeDir, storedFileName).Replace('\\', '/');
+
+                        // ── Write file to disk ─────────────────────────────
+                        using (var stream = new FileStream(absolutePath, FileMode.Create))
+                        {
+                            await file.CopyToAsync(stream);
+                        }
+
+                        // ── Create FormFieldValue + UploadedFile together ──
+                        submission.Values.Add(new FormFieldValue
+                        {
+                            FormFieldId = field.Id,
+                            Value = file.FileName,   // store original name as text fallback
+                            UploadedFile = new UploadedFile
+                            {
+                                OriginalFileName = file.FileName,
+                                StoredFileName   = storedFileName,
+                                FilePath         = relativePath,
+                                ContentType      = file.ContentType,
+                                FileSizeBytes    = file.Length,
+                                UploadedAt       = now
+                            }
+                        });
+                    }
+                    else
+                    {
+                        // No file uploaded and not required – store empty value
+                        submission.Values.Add(new FormFieldValue { FormFieldId = field.Id });
+                    }
+
+                    continue;
+                }
+
+                // ─── ALL OTHER FIELDS (text, email, etc.) ────────────────────
                 string? value = formPost.ContainsKey(key) ? formPost[key].ToString() : null;
 
                 if (field.IsRequired && string.IsNullOrWhiteSpace(value))
@@ -178,6 +268,7 @@ namespace FormBuilderApp.Controllers
                 .Include(f => f.Fields)
                 .Include(f => f.Submissions)
                     .ThenInclude(s => s.Values)
+                        .ThenInclude(v => v.UploadedFile)  
                 .FirstOrDefaultAsync(f => f.Id == id);
 
             if (form == null) return NotFound();

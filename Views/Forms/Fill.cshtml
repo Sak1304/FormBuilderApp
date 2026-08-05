@@ -6,70 +6,223 @@
     <p class="text-muted">@Model.Description</p>
 }
 
+@section PageStyles {
+    <link rel="stylesheet" href="https://js.arcgis.com/4.29/esri/themes/light/main.css">
+
+    <style>
+        #viewDiv {
+            height: 400px;
+            width: 100%;
+            margin-top: 15px;
+            border: 1px solid #cccccc;
+        }
+
+        .location-section {
+            margin-bottom: 12px;
+            margin-top: 12px;
+        }
+    </style>
+}
+
 <div asp-validation-summary="All" class="text-danger"></div>
 
-<form asp-action="Fill" asp-route-id="@Model.Id" method="post">
+<form asp-action="Fill" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
     @foreach (var field in Model.Fields)
-    {
-        var name = $"field_{field.Id}";
-        <div class="mb-3">
-            <label class="form-label">
-                @field.Label
-                @if (field.IsRequired)
-                {
-                    <span class="text-danger">*</span>
-                }
-            </label>
-
-            @switch (field.FieldType)
-            {
-                case FormFieldType.Text:
-                    <input type="text" class="form-control" name="@name" />
-                    break;
-
-                case FormFieldType.TextArea:
-                    <textarea class="form-control" name="@name" rows="3"></textarea>
-                    break;
-
-                case FormFieldType.Number:
-                    <input type="number" class="form-control" name="@name" />
-                    break;
-                case FormFieldType.Email:
-                    <input type="email" class="form-control" name="@name" />
-                    break;
-
-                case FormFieldType.Date:
-                    <input type="date" class="form-control" name="@name" />
-                    break;
-
-                case FormFieldType.Checkbox:
-                    <div class="form-check">
-                        <input type="checkbox" class="form-check-input" name="@name" value="true" />
-                    </div>
-                    break;
-
-                case FormFieldType.Dropdown:
-                    <select class="form-select" name="@name">
-                        <option value="">-- Select --</option>
-                        @foreach (var opt in field.Options)
-                        {
-                            <option value="@opt">@opt</option>
-                        }
-                    </select>
-                    break;
-
-                case FormFieldType.Radio:
-                    @foreach (var opt in field.Options)
+        {
+            var name = $"field_{field.Id}";
+            <div class="mb-3">
+                <label class="form-label">
+                    @field.Label
+                    @if (field.IsRequired)
                     {
-                        <div class="form-check">
-                            <input type="radio" class="form-check-input" name="@name" value="@opt" id="@(name)_@opt" />
-                            <label class="form-check-label" for="@(name)_@opt">@opt</label>
-                        </div>
+                        <span class="text-danger">*</span>
                     }
-                    break;
-            }
+                </label>
+
+                @switch (field.FieldType)
+                {
+                    case FormFieldType.Text:
+                        <input type="text" class="form-control" name="@name" />
+                        break;
+
+                    case FormFieldType.TextArea:
+                        <textarea class="form-control" name="@name" rows="3"></textarea>
+                        break;
+
+                    case FormFieldType.Number:
+                        <input type="number" class="form-control" name="@name" />
+                        break;
+                    case FormFieldType.Email:
+                        <input type="email" class="form-control" name="@name" />
+                        break;
+
+                    case FormFieldType.Date:
+                        <input type="date" class="form-control" name="@name" />
+                        break;
+
+                    case FormFieldType.Checkbox:
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" name="@name" value="true" />
+                        </div>
+                        break;
+
+                    case FormFieldType.Dropdown:
+                        <select class="form-select" name="@name">
+                            <option value="">-- Select --</option>
+                            @foreach (var opt in field.Options)
+                            {
+                                <option value="@opt">@opt</option>
+                            }
+                        </select>
+                        break;
+
+                    case FormFieldType.Radio:
+                        int optIndex = 0;
+                        foreach (var opt in field.Options)
+                        {
+                            var radioId = $"{name}_{optIndex}";
+                            <div class="form-check">
+                                <input type="radio" class="form-check-input" name="@name" value="@opt" id="@radioId" />
+                                <label class="form-check-label" for="@radioId">@opt</label>
+                            </div>
+                            optIndex++;
+                        }
+                        break;
+
+                    case FormFieldType.FileUpload:
+                        <input type="file" class="form-control" name="@name"
+                        accept=".pdf,.jpg,.jpeg,.png" />
+                        <div class="form-text text-muted">
+                            Allowed: PDF, JPG, PNG &nbsp;|&nbsp; Max size: 5 MB
+                        </div>
+                        break;
+                }
+            </div>
+        }
+        <input type="hidden" id="Latitude" name="Latitude" />
+        <input type="hidden" id="Longitude" name="Longitude" />
+
+        <div class="location-section">
+            <label class="form-label">Location</label>
+
+            <div class="mb-2">
+            <button type="button" class="btn btn-secondary mt-2" id="getCurrentLocationBtn">
+                Get Current Location
+            </button>
+            </div>
+
+            <div class="mb-2">
+                <small class="text-muted">
+                    Your current location will be detected automatically if permission is allowed.
+                    You can also click on the map to adjust the pin manually.
+                </small>
+            </div>
+
+            <div id="viewDiv"></div>
+
+            <div class="mt-2">
+                <small>
+                    <strong>Latitude:</strong> <span id="latDisplay">Not selected</span><br />
+                    <strong>Longitude:</strong> <span id="lngDisplay">Not selected</span>
+                </small>
+            </div>
         </div>
-    }
 
     <button type="submit" class="btn btn-primary">Submit</button>
 </form>
+
+@section PageScripts {
+    <script src="https://js.arcgis.com/4.29/"></script>
+
+    <script>
+        require([
+            "esri/Map",
+            "esri/views/MapView",
+            "esri/Graphic"
+        ], function(Map, MapView, Graphic) {
+
+            let selectedGraphic = null;
+            const map = new Map({
+                basemap: "streets-navigation-vector"
+            });
+            const view = new MapView({
+                container: "viewDiv",
+                map: map,
+                center: [0, 0],
+                zoom: 2
+            });
+
+            function updateFields(latitude, longitude)
+            {
+                const lat = Number(latitude).toFixed(6);
+                const lng = Number(longitude).toFixed(6);
+
+                document.getElementById("Latitude").value = lat;
+                document.getElementById("Longitude").value = lng;
+
+                document.getElementById("latDisplay").textContent = lat;
+                document.getElementById("lngDisplay").textContent = lng;
+            }
+
+            function placeMarker(latitude, longitude) {
+                if (selectedGraphic) {
+                    view.graphics.remove(selectedGraphic);
+                }
+
+                const point = {
+                    type: "point",
+                    longitude: longitude,
+                    latitude: latitude
+                };
+
+                const markerSymbol = {
+                    type: "simple-marker",
+                    color: [226, 119, 40],
+                    outline: {
+                        color: [255, 255, 255],
+                        width: 2
+                    }
+                };
+
+                selectedGraphic = new Graphic({
+                    geometry: point,
+                    symbol: markerSymbol
+                });
+
+                view.graphics.add(selectedGraphic);
+                updateFields(latitude, longitude);
+            }
+
+            function getCurrentLocation() {
+
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const latitude = position.coords.latitude;
+                        const longitude = position.coords.longitude;
+                        placeMarker(latitude, longitude);
+                            view.goTo({ center: [longitude, latitude], zoom: 12 });
+                        },
+                        function(error) {
+                            alert("Error getting location: " + error.message);
+                        },
+                    { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+                    );
+            }
+
+            document.getElementById("getCurrentLocationBtn").addEventListener("click", function() {
+                getCurrentLocation();
+            });
+
+            view.on("click", function(event) {
+                const latitude = event.mapPoint.latitude;
+                const longitude = event.mapPoint.longitude;
+                placeMarker(latitude, longitude);
+            });
+
+            view.when(function()
+            {
+                getCurrentLocation();
+            });
+        })
+    </script>
+}

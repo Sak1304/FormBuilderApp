@@ -17,6 +17,8 @@ else
                 <tr>
                     <th>#</th>
                     <th>Submitted At</th>
+                    <th>Latitude</th>
+                    <th>Longitude</th>
                     @foreach (var field in Model.Fields)
                     {
                         <th>@field.Label</th>
@@ -30,10 +32,26 @@ else
                     <tr>
                         <td>@i</td>
                         <td>@sub.SubmittedAt.ToLocalTime()</td>
+                        <td>@(sub.Latitude.HasValue ? sub.Latitude.Value.ToString("0.000000") : "-")</td>
+                        <td>@(sub.Longitude.HasValue ? sub.Longitude.Value.ToString("0.000000") : "-")</td>
                         @foreach (var field in Model.Fields)
                         {
-                            var val = sub.Values.FirstOrDefault(v => v.FormFieldId == field.Id)?.Value;
-                            <td>@val</td>
+                            var fieldVal = sub.Values.FirstOrDefault(v => v.FormFieldId == field.Id);
+                            <td>
+                                @if (field.FieldType == FormFieldType.FileUpload && fieldVal?.UploadedFile != null)
+                                {
+                                    var uf = fieldVal.UploadedFile;
+                                    var sizeKb = (uf.FileSizeBytes / 1024.0).ToString("0.#");
+                                    <a href="/@uf.FilePath" target="_blank" title="Open file in new tab">
+                                        @uf.OriginalFileName
+                                    </a>
+                                    <small class="text-muted ms-1">(@sizeKb KB)</small>
+                                }
+                                else
+                                {
+                                    @fieldVal?.Value
+                                }
+                            </td>
                         }
                     </tr>
                     i++;

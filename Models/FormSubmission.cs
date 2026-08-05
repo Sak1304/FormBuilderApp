@@ -10,5 +10,8 @@ namespace FormBuilderApp.Models
         public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
 
         public List<FormFieldValue> Values { get; set; } = new();
+        
+        public decimal? Latitude { get; set; }
+        public decimal? Longitude { get; set; }
     }
 }

@@ -9,6 +9,7 @@ namespace FormBuilderApp.Models
         Date,
         Checkbox,
         Dropdown,
-        Radio
+        Radio,
+        FileUpload
     }
 }

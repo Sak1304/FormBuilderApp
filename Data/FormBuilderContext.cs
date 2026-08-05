@@ -11,6 +11,7 @@ namespace FormBuilderApp.Data
         public DbSet<FormField> FormFields => Set<FormField>();
         public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
         public DbSet<FormFieldValue> FormFieldValues => Set<FormFieldValue>();
+        public DbSet<UploadedFile> UploadedFiles => Set<UploadedFile>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -43,6 +44,23 @@ namespace FormBuilderApp.Data
                 .WithOne(v => v.FormField)
                 .HasForeignKey(v => v.FormFieldId)
                 .OnDelete(DeleteBehavior.NoAction);
+
+            // Configure FormFieldValue -> UploadedFile (one-to-one)
+            // When a FormFieldValue is deleted, delete its file record too
+            modelBuilder.Entity<FormFieldValue>()
+                .HasOne(v => v.UploadedFile)
+                .WithOne(f => f.FormFieldValue)
+                .HasForeignKey<UploadedFile>(f => f.FormFieldValueId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Geo coordinates precision for SQL Server
+            modelBuilder.Entity<FormSubmission>()
+                .Property(s => s.Latitude)
+                .HasPrecision(9, 6);
+
+            modelBuilder.Entity<FormSubmission>()
+                .Property(s => s.Longitude)
+                .HasPrecision(9, 6);
         }
     }
 }
